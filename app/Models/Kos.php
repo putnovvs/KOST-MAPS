@@ -14,20 +14,24 @@ class Kos extends Model
     protected $fillable = [
         'user_id',
         'nama_kos',
-        'no_wa',
-        'tipe_kos',
         'tarif_sewa',
-        'deskripsi',
-        'aturan_kos',
+        'tipe_kos',
         'latitude',
         'longitude',
+        'deskripsi',
+        'foto_kos',
+        'aturan_kos',
         'status_kamar',
         'status_verifikasi',
-        'foto',
     ];
+
+    public function pemilik()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 }
