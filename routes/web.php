@@ -1,15 +1,19 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\KosController;
 
-// 1. GUEST & REDIRECT UTAMA (SELALU KE LOGIN)
+// 1. REDIRECT UTAMA
 Route::get('/', function () {
-    if (Auth::check()) {
-        Auth::logout();
-        request()->session()->invalidate();
-        request()->session()->regenerateToken();
+    if (auth()->check()) {
+        $role = auth()->user()->role ?? 'mahasiswa';
+        if ($role === 'admin') {
+            return redirect()->route('admin.dashboard');
+        }
+        if ($role === 'pemilik') {
+            return redirect()->route('pemilik.dashboard');
+        }
+        return redirect()->route('mahasiswa.dashboard');
     }
     return redirect()->route('login');
 });
@@ -52,11 +56,7 @@ Route::middleware(['auth', 'role:pemilik'])->group(function () {
     Route::get('/pemilik/detail/{id}', [KosController::class, 'detailPemilik'])->name('pemilik.detail');
     Route::get('/pemilik/tambah', [KosController::class, 'formTambahKos'])->name('pemilik.tambah');
     Route::post('/pemilik/store', [KosController::class, 'storeKos'])->name('pemilik.store');
-    Route::get('/pemilik/store', function () {
-        return redirect()->route('pemilik.tambah');
-    });
 
-    // Edit, Update, Delete, & Toggle Status Kamar 1-Klik
     Route::get('/pemilik/edit/{id}', [KosController::class, 'editKos'])->name('pemilik.edit');
     Route::put('/pemilik/update/{id}', [KosController::class, 'updateKos'])->name('pemilik.update');
     Route::delete('/pemilik/delete/{id}', [KosController::class, 'destroyKos'])->name('pemilik.destroy');

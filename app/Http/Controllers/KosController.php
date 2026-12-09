@@ -6,11 +6,8 @@ use App\Models\Kos;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class KosController extends Controller
 {
@@ -24,11 +21,11 @@ class KosController extends Controller
 
         $loginInput = trim($credentials['login']);
         $field = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'email' : 'no_hp';
-        $remember = $request->boolean('remember');
-
         if (!Schema::hasColumn('users', $field)) {
             $field = 'email';
         }
+
+        $remember = $request->boolean('remember');
 
         if (Auth::attempt([$field => $loginInput, 'password' => $credentials['password']], $remember)) {
             $request->session()->regenerate();
@@ -142,10 +139,6 @@ class KosController extends Controller
 
         $query = Kos::query();
 
-        if (Schema::hasColumn('kos', 'status_verifikasi')) {
-            $query->where('status_verifikasi', 'Approved');
-        }
-
         if ($q) {
             $query->where(function ($sub) use ($q) {
                 $sub->where('nama_kos', 'like', "%{$q}%")
@@ -220,21 +213,7 @@ class KosController extends Controller
         $kosList = $kosSaya;
         $kosts = $kosSaya;
 
-        $totalKos = $kosSaya->count();
-        $tersediaCount = $kosSaya->where('status_kamar', 'Tersedia')->count();
-        $penuhCount = $kosSaya->where('status_kamar', 'Penuh')->count();
-        $pendingCount = $kosSaya->where('status_verifikasi', 'Pending')->count();
-
-        return view('pemilik.dashboard', compact(
-            'user',
-            'kosSaya',
-            'kosList',
-            'kosts',
-            'totalKos',
-            'tersediaCount',
-            'penuhCount',
-            'pendingCount'
-        ));
+        return view('pemilik.dashboard', compact('user', 'kosSaya', 'kosList', 'kosts'));
     }
 
     public function dataKostPemilik()
@@ -261,7 +240,6 @@ class KosController extends Controller
     {
         $validated = $request->validate([
             'nama_kos'     => 'required|string|max:255',
-            'no_wa'        => 'required|string|max:25',
             'tarif_sewa'   => 'required|numeric|min:0',
             'tipe_kos'     => 'required|in:putra,putri,campur,Putra,Putri,Campur',
             'latitude'     => 'required|numeric|between:-90,90',
@@ -269,31 +247,7 @@ class KosController extends Controller
             'deskripsi'    => 'required|string',
             'aturan_kos'   => 'nullable|string',
             'status_kamar' => 'nullable|in:Tersedia,Penuh',
-            'foto'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
-
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            $file = $request->file('foto');
-            $namaFile = time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
-
-            try {
-                $stored = $file->storeAs('kost', $namaFile, 'public');
-                if ($stored) {
-                    $fotoPath = $stored;
-                }
-            } catch (\Throwable $e) {
-                $tujuan = public_path('uploads/kost');
-                if (!File::exists($tujuan)) {
-                    File::makeDirectory($tujuan, 0755, true);
-                }
-                $file->move($tujuan, $namaFile);
-                $fotoPath = 'uploads/kost/' . $namaFile;
-            }
-        }
-
-        $action = $request->input('action', 'submit');
-        $statusVerifikasi = 'Pending';
 
         $data = [
             'user_id'           => Auth::id(),
@@ -304,29 +258,14 @@ class KosController extends Controller
             'longitude'         => $validated['longitude'],
             'deskripsi'         => $validated['deskripsi'],
             'aturan_kos'        => $validated['aturan_kos'] ?? null,
-            'foto'              => $fotoPath,
             'status_kamar'      => $validated['status_kamar'] ?? 'Tersedia',
-            'status_verifikasi' => $statusVerifikasi,
+            'status_verifikasi' => 'Pending',
         ];
 
-        if (Schema::hasColumn('kos', 'no_wa')) {
-            $data['no_wa'] = $validated['no_wa'];
-        }
-
-        try {
-            Kos::create($data);
-        } catch (\Throwable $e) {
-            return back()
-                ->withInput()
-                ->withErrors(['db' => 'Gagal menyimpan ke database: ' . $e->getMessage()]);
-        }
-
-        $pesan = $action === 'draft'
-            ? 'Data kost disimpan sebagai draft (menunggu verifikasi).'
-            : 'Data kost berhasil dikirim untuk persetujuan admin.';
+        Kos::create($data);
 
         return redirect()->route('pemilik.datakost')
-            ->with('success', $pesan);
+            ->with('success', 'Data kost berhasil disimpan.');
     }
 
     public function editKos($id)
@@ -341,7 +280,6 @@ class KosController extends Controller
 
         $validated = $request->validate([
             'nama_kos'     => 'required|string|max:255',
-            'no_wa'        => 'required|string|max:25',
             'tarif_sewa'   => 'required|numeric|min:0',
             'tipe_kos'     => 'required|in:putra,putri,campur,Putra,Putri,Campur',
             'latitude'     => 'required|numeric|between:-90,90',
@@ -349,18 +287,9 @@ class KosController extends Controller
             'deskripsi'    => 'nullable|string',
             'aturan_kos'   => 'nullable|string',
             'status_kamar' => 'nullable|in:Tersedia,Penuh',
-            'foto'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-        $fotoPath = $kos->foto;
-        if ($request->hasFile('foto')) {
-            if ($fotoPath && Storage::disk('public')->exists($fotoPath)) {
-                Storage::disk('public')->delete($fotoPath);
-            }
-            $fotoPath = $request->file('foto')->store('kost', 'public');
-        }
-
-        $updateData = [
+        $kos->update([
             'nama_kos'     => $validated['nama_kos'],
             'tarif_sewa'   => $validated['tarif_sewa'],
             'tipe_kos'     => strtolower($validated['tipe_kos']),
@@ -368,15 +297,8 @@ class KosController extends Controller
             'longitude'    => $validated['longitude'],
             'deskripsi'    => $validated['deskripsi'] ?? '-',
             'aturan_kos'   => $validated['aturan_kos'] ?? null,
-            'foto'         => $fotoPath,
             'status_kamar' => $validated['status_kamar'] ?? $kos->status_kamar,
-        ];
-
-        if (Schema::hasColumn('kos', 'no_wa')) {
-            $updateData['no_wa'] = $validated['no_wa'];
-        }
-
-        $kos->update($updateData);
+        ]);
 
         return redirect()->route('pemilik.datakost')
             ->with('success', 'Data kost berhasil diperbarui.');
@@ -385,11 +307,6 @@ class KosController extends Controller
     public function destroyKos($id)
     {
         $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
-
-        if ($kos->foto && Storage::disk('public')->exists($kos->foto)) {
-            Storage::disk('public')->delete($kos->foto);
-        }
-
         $kos->delete();
 
         return redirect()->route('pemilik.datakost')
@@ -427,21 +344,7 @@ class KosController extends Controller
         $kosts = $semuaKos;
         $users = User::latest()->get();
 
-        $totalUsers = $users->count();
-        $totalKos = $semuaKos->count();
-        $pendingKos = $semuaKos->where('status_verifikasi', 'Pending')->count();
-        $approvedKos = $semuaKos->where('status_verifikasi', 'Approved')->count();
-
-        return view('admin.dashboard', compact(
-            'semuaKos',
-            'kosList',
-            'kosts',
-            'users',
-            'totalUsers',
-            'totalKos',
-            'pendingKos',
-            'approvedKos'
-        ));
+        return view('admin.dashboard', compact('semuaKos', 'kosList', 'kosts', 'users'));
     }
 
     public function persetujuanAdmin()
@@ -449,6 +352,7 @@ class KosController extends Controller
         $semuaKos = Kos::latest()->get();
         $kosList = $semuaKos;
         $kosts = $semuaKos;
+
         return view('admin.persetujuan', compact('semuaKos', 'kosList', 'kosts'));
     }
 
@@ -472,6 +376,7 @@ class KosController extends Controller
         $semuaKos = Kos::latest()->get();
         $kosList = $semuaKos;
         $kosts = $semuaKos;
+
         return view('admin.laporan', compact('semuaKos', 'kosList', 'kosts'));
     }
 
