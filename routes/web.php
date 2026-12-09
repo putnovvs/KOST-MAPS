@@ -1,25 +1,29 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\KosController;
 
-// 1. GUEST & REDIRECT UTAMA
+// 1. GUEST & REDIRECT UTAMA (SELALU KE LOGIN)
 Route::get('/', function () {
-    if (auth()->check()) {
-        $role = auth()->user()->role;
-        if ($role === 'admin') return redirect()->route('admin.dashboard');
-        if ($role === 'pemilik') return redirect()->route('pemilik.dashboard');
-        return redirect()->route('mahasiswa.dashboard');
+    if (Auth::check()) {
+        Auth::logout();
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
     }
     return redirect()->route('login');
 });
 
 // 2. AUTH GUEST (LOGIN & REGISTER)
 Route::middleware('guest')->group(function () {
-    Route::get('/login', function () { return view('auth.login'); })->name('login');
+    Route::get('/login', function () {
+        return view('auth.login');
+    })->name('login');
     Route::post('/login', [KosController::class, 'storeLogin'])->name('login.post');
 
-    Route::get('/register', function () { return view('auth.register'); })->name('register');
+    Route::get('/register', function () {
+        return view('auth.register');
+    })->name('register');
     Route::post('/register', [KosController::class, 'storeRegister'])->name('register.post');
 });
 
@@ -48,7 +52,7 @@ Route::middleware(['auth', 'role:pemilik'])->group(function () {
     Route::get('/pemilik/detail/{id}', [KosController::class, 'detailPemilik'])->name('pemilik.detail');
     Route::get('/pemilik/tambah', [KosController::class, 'formTambahKos'])->name('pemilik.tambah');
     Route::post('/pemilik/store', [KosController::class, 'storeKos'])->name('pemilik.store');
-    
+
     // Edit, Update, Delete, & Toggle Status Kamar 1-Klik
     Route::get('/pemilik/edit/{id}', [KosController::class, 'editKos'])->name('pemilik.edit');
     Route::put('/pemilik/update/{id}', [KosController::class, 'updateKos'])->name('pemilik.update');

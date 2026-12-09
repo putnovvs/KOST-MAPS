@@ -8,10 +8,31 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class KosController extends Controller
 {
+    private function ownerColumn(): string
+    {
+        if (Schema::hasColumn('kos', 'user_id')) {
+            return 'user_id';
+        }
+        if (Schema::hasColumn('kos', 'pemilik_id')) {
+            return 'pemilik_id';
+        }
+        return 'user_id';
+    }
+
+    private function kosMilikUserQuery()
+    {
+        $col = $this->ownerColumn();
+        if (Schema::hasColumn('kos', $col)) {
+            return Kos::where($col, Auth::id());
+        }
+        return Kos::query();
+    }
+
     public function storeLogin(Request $request)
     {
         $credentials = $request->validate([
@@ -20,10 +41,13 @@ class KosController extends Controller
             'role'     => 'nullable|in:mahasiswa,pemilik,admin',
         ]);
 
-        $loginInput = $credentials['login'];
+        $loginInput = trim($credentials['login']);
         $field = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'email' : 'no_hp';
-
         $remember = $request->boolean('remember');
+
+        if (!Schema::hasColumn('users', $field)) {
+            $field = 'email';
+        }
 
         if (Auth::attempt([$field => $loginInput, 'password' => $credentials['password']], $remember)) {
             $request->session()->regenerate();
@@ -53,13 +77,18 @@ class KosController extends Controller
             'password' => 'required|string|min:6|confirmed',
         ]);
 
-        $user = User::create([
+        $userData = [
             'name'     => $validated['name'],
             'email'    => $validated['email'],
-            'no_hp'    => $validated['no_hp'] ?? null,
             'role'     => $validated['role'],
             'password' => Hash::make($validated['password']),
-        ]);
+        ];
+
+        if (Schema::hasColumn('users', 'no_hp')) {
+            $userData['no_hp'] = $validated['no_hp'] ?? null;
+        }
+
+        $user = User::create($userData);
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -89,11 +118,16 @@ class KosController extends Controller
             'no_hp' => 'nullable|string|max:25',
         ]);
 
-        $user->update([
+        $updateData = [
             'name'  => $validated['name'],
             'email' => $validated['email'],
-            'no_hp' => $validated['no_hp'] ?? $user->no_hp,
-        ]);
+        ];
+
+        if (Schema::hasColumn('users', 'no_hp')) {
+            $updateData['no_hp'] = $validated['no_hp'] ?? $user->no_hp;
+        }
+
+        $user->update($updateData);
 
         return back()->with('success', 'Profil berhasil diperbarui.');
     }
@@ -129,18 +163,21 @@ class KosController extends Controller
 
         if ($q) {
             $query->where(function ($sub) use ($q) {
-                $sub->where('nama_kos', 'like', "%{$q}%")
-                    ->orWhere('deskripsi', 'like', "%{$q}%");
+                $sub->where('nama_kos', 'like', "%{$q}%");
+                if (Schema::hasColumn('kos', 'deskripsi')) {
+                    $sub->orWhere('deskripsi', 'like', "%{$q}%");
+                }
             });
         }
 
-        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur'])) {
+        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur']) && Schema::hasColumn('kos', 'tipe_kos')) {
             $query->where('tipe_kos', strtolower($tipe));
         }
 
         $kosList = $query->latest()->get();
+        $kosts = $kosList;
 
-        return view('mahasiswa.dashboard', compact('kosList', 'q', 'tipe'));
+        return view('mahasiswa.dashboard', compact('kosList', 'kosts', 'q', 'tipe'));
     }
 
     public function cariMahasiswa(Request $request)
@@ -152,24 +189,28 @@ class KosController extends Controller
 
         if ($q) {
             $query->where(function ($sub) use ($q) {
-                $sub->where('nama_kos', 'like', "%{$q}%")
-                    ->orWhere('deskripsi', 'like', "%{$q}%");
+                $sub->where('nama_kos', 'like', "%{$q}%");
+                if (Schema::hasColumn('kos', 'deskripsi')) {
+                    $sub->orWhere('deskripsi', 'like', "%{$q}%");
+                }
             });
         }
 
-        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur'])) {
+        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur']) && Schema::hasColumn('kos', 'tipe_kos')) {
             $query->where('tipe_kos', strtolower($tipe));
         }
 
         $kosList = $query->latest()->get();
+        $kosts = $kosList;
 
-        return view('mahasiswa.cari', compact('kosList', 'q', 'tipe'));
+        return view('mahasiswa.cari', compact('kosList', 'kosts', 'q', 'tipe'));
     }
 
     public function favoritMahasiswa()
     {
         $kosList = Kos::latest()->get();
-        return view('mahasiswa.favorit', compact('kosList'));
+        $kosts = $kosList;
+        return view('mahasiswa.favorit', compact('kosList', 'kosts'));
     }
 
     public function profilMahasiswa()
@@ -186,23 +227,35 @@ class KosController extends Controller
 
     public function dashboardPemilik()
     {
-        $kosList = Kos::where('user_id', Auth::id())->latest()->get();
+        $kosList = $this->kosMilikUserQuery()->latest()->get();
+        $kosts = $kosList;
         $totalKos = $kosList->count();
-        $tersediaCount = $kosList->where('status_kamar', 'Tersedia')->count();
-        $penuhCount = $kosList->where('status_kamar', 'Penuh')->count();
+        $tersediaCount = $kosList->filter(function ($item) {
+            return strtolower((string) ($item->status_kamar ?? '')) === 'tersedia';
+        })->count();
+        $penuhCount = $kosList->filter(function ($item) {
+            return strtolower((string) ($item->status_kamar ?? '')) === 'penuh';
+        })->count();
 
-        return view('pemilik.dashboard', compact('kosList', 'totalKos', 'tersediaCount', 'penuhCount'));
+        return view('pemilik.dashboard', compact(
+            'kosList',
+            'kosts',
+            'totalKos',
+            'tersediaCount',
+            'penuhCount'
+        ));
     }
 
     public function dataKostPemilik()
     {
-        $kosList = Kos::where('user_id', Auth::id())->latest()->get();
-        return view('pemilik.datakost', compact('kosList'));
+        $kosList = $this->kosMilikUserQuery()->latest()->get();
+        $kosts = $kosList;
+        return view('pemilik.datakost', compact('kosList', 'kosts'));
     }
 
     public function detailPemilik($id)
     {
-        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
+        $kos = $this->kosMilikUserQuery()->findOrFail($id);
         return view('pemilik.detail', compact('kos'));
     }
 
@@ -240,10 +293,10 @@ class KosController extends Controller
             $fotoPath = 'uploads/kost/' . $namaFile;
         }
 
-        Kos::create([
-            'user_id'           => Auth::id(),
+        $ownerCol = $this->ownerColumn();
+        $data = [
+            $ownerCol           => Auth::id(),
             'nama_kos'          => $validated['nama_kos'],
-            'no_wa'             => $validated['no_wa'],
             'tarif_sewa'        => $validated['tarif_sewa'],
             'tipe_kos'          => strtolower($validated['tipe_kos']),
             'latitude'          => $validated['latitude'],
@@ -253,7 +306,13 @@ class KosController extends Controller
             'foto'              => $fotoPath,
             'status_kamar'      => $validated['status_kamar'] ?? 'Tersedia',
             'status_verifikasi' => 'Pending',
-        ]);
+        ];
+
+        if (Schema::hasColumn('kos', 'no_wa')) {
+            $data['no_wa'] = $validated['no_wa'];
+        }
+
+        Kos::create($data);
 
         return redirect()->route('pemilik.datakost')
             ->with('success', 'Data kost berhasil disimpan.');
@@ -261,13 +320,13 @@ class KosController extends Controller
 
     public function editKos($id)
     {
-        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
+        $kos = $this->kosMilikUserQuery()->findOrFail($id);
         return view('pemilik.edit', compact('kos'));
     }
 
     public function updateKos(Request $request, $id)
     {
-        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
+        $kos = $this->kosMilikUserQuery()->findOrFail($id);
 
         $validated = $request->validate([
             'nama_kos'     => 'required|string|max:255',
@@ -300,9 +359,8 @@ class KosController extends Controller
             $fotoPath = 'uploads/kost/' . $namaFile;
         }
 
-        $kos->update([
+        $updateData = [
             'nama_kos'     => $validated['nama_kos'],
-            'no_wa'        => $validated['no_wa'],
             'tarif_sewa'   => $validated['tarif_sewa'],
             'tipe_kos'     => strtolower($validated['tipe_kos']),
             'latitude'     => $validated['latitude'],
@@ -311,7 +369,13 @@ class KosController extends Controller
             'aturan_kos'   => $validated['aturan_kos'] ?? null,
             'foto'         => $fotoPath,
             'status_kamar' => $validated['status_kamar'] ?? $kos->status_kamar,
-        ]);
+        ];
+
+        if (Schema::hasColumn('kos', 'no_wa')) {
+            $updateData['no_wa'] = $validated['no_wa'];
+        }
+
+        $kos->update($updateData);
 
         return redirect()->route('pemilik.datakost')
             ->with('success', 'Data kost berhasil diperbarui.');
@@ -319,7 +383,7 @@ class KosController extends Controller
 
     public function destroyKos($id)
     {
-        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
+        $kos = $this->kosMilikUserQuery()->findOrFail($id);
 
         if ($kos->foto && File::exists(public_path($kos->foto))) {
             File::delete(public_path($kos->foto));
@@ -333,8 +397,8 @@ class KosController extends Controller
 
     public function toggleStatusKamar($id)
     {
-        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
-        $kos->status_kamar = $kos->status_kamar === 'Tersedia' ? 'Penuh' : 'Tersedia';
+        $kos = $this->kosMilikUserQuery()->findOrFail($id);
+        $kos->status_kamar = strtolower((string) $kos->status_kamar) === 'tersedia' ? 'Penuh' : 'Tersedia';
         $kos->save();
 
         return back()->with('success', 'Status kamar berhasil diperbarui.');
@@ -342,8 +406,9 @@ class KosController extends Controller
 
     public function pengajuanPemilik()
     {
-        $kosList = Kos::where('user_id', Auth::id())->latest()->get();
-        return view('pemilik.pengajuan', compact('kosList'));
+        $kosList = $this->kosMilikUserQuery()->latest()->get();
+        $kosts = $kosList;
+        return view('pemilik.pengajuan', compact('kosList', 'kosts'));
     }
 
     public function profilPemilik()
@@ -355,15 +420,17 @@ class KosController extends Controller
     public function dashboardAdmin()
     {
         $kosList = Kos::latest()->get();
+        $kosts = $kosList;
         $users = User::latest()->get();
 
-        return view('admin.dashboard', compact('kosList', 'users'));
+        return view('admin.dashboard', compact('kosList', 'kosts', 'users'));
     }
 
     public function persetujuanAdmin()
     {
         $kosList = Kos::latest()->get();
-        return view('admin.persetujuan', compact('kosList'));
+        $kosts = $kosList;
+        return view('admin.persetujuan', compact('kosList', 'kosts'));
     }
 
     public function verifikasiKos($id, $status)
@@ -384,7 +451,8 @@ class KosController extends Controller
     public function laporanAdmin()
     {
         $kosList = Kos::latest()->get();
-        return view('admin.laporan', compact('kosList'));
+        $kosts = $kosList;
+        return view('admin.laporan', compact('kosList', 'kosts'));
     }
 
     public function pengaturanAdmin()
