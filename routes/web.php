@@ -52,6 +52,9 @@ Route::middleware(['auth', 'role:pemilik'])->group(function () {
     Route::get('/pemilik/detail/{id}', [KosController::class, 'detailPemilik'])->name('pemilik.detail');
     Route::get('/pemilik/tambah', [KosController::class, 'formTambahKos'])->name('pemilik.tambah');
     Route::post('/pemilik/store', [KosController::class, 'storeKos'])->name('pemilik.store');
+    Route::get('/pemilik/store', function () {
+        return redirect()->route('pemilik.tambah');
+    });
 
     // Edit, Update, Delete, & Toggle Status Kamar 1-Klik
     Route::get('/pemilik/edit/{id}', [KosController::class, 'editKos'])->name('pemilik.edit');

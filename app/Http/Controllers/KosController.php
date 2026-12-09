@@ -306,7 +306,13 @@ class KosController extends Controller
             $data['no_wa'] = $validated['no_wa'];
         }
 
-        Kos::create($data);
+        try {
+            Kos::create($data);
+        } catch (\Throwable $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['db' => 'Gagal menyimpan ke database: ' . $e->getMessage()]);
+        }
 
         $pesan = $action === 'draft'
             ? 'Data kost disimpan sebagai draft (menunggu verifikasi).'
