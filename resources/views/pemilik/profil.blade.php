@@ -6,10 +6,10 @@
     <title>Profil Pemilik - KOST-MAPS</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100 min-h-screen font-sans text-gray-800 md:flex">
+<body class="bg-gray-100 flex min-h-screen font-sans">
 
-    <!-- Sidebar Pemilik Desktop -->
-    <aside class="hidden md:flex md:w-64 md:shrink-0 bg-[#0f172a] text-white flex-col justify-between p-6">
+    <!-- Sidebar Pemilik -->
+    <div class="w-64 bg-[#0f172a] text-white flex flex-col justify-between p-6">
         <div>
             <h1 class="text-xl font-bold tracking-wider mb-2">KOST-MAPS</h1>
             <p class="text-xs text-gray-400 mb-8 uppercase tracking-widest">Portal Pemilik</p>
@@ -27,39 +27,17 @@
             @csrf
             <button type="submit" class="text-red-400 hover:text-red-300 text-sm font-semibold">Logout</button>
         </form>
-    </aside>
+    </div>
 
     <!-- Main Content -->
-    <div class="flex-1 min-w-0 p-4 sm:p-6 md:p-10 overflow-x-hidden">
+    <div class="flex-1 p-10">
+        <h2 class="text-3xl font-bold text-gray-800 mb-1">Profil Pemilik Kost</h2>
+        <p class="text-gray-500 text-sm mb-8">Kelola informasi data diri dan akun pemilik hunian.</p>
 
-        <!-- Navigasi Cepat Khusus HP / Tablet Kecil -->
-        <div class="md:hidden bg-[#0f172a] text-white rounded-2xl p-4 mb-5">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <h1 class="text-base font-bold tracking-wider">KOST-MAPS</h1>
-                    <p class="text-[10px] text-gray-400 uppercase tracking-widest">Portal Pemilik</p>
-                </div>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="text-red-400 hover:text-red-300 text-xs font-semibold">Logout</button>
-                </form>
-            </div>
-            <nav class="flex gap-2 overflow-x-auto pb-1">
-                <a href="{{ route('pemilik.dashboard') }}" class="px-3 py-2 rounded-xl text-xs text-gray-300 hover:bg-gray-800 whitespace-nowrap">Dashboard</a>
-                <a href="{{ route('pemilik.datakost') }}" class="px-3 py-2 rounded-xl text-xs text-gray-300 hover:bg-gray-800 whitespace-nowrap">Data kost</a>
-                <a href="{{ route('pemilik.tambah') }}" class="px-3 py-2 rounded-xl text-xs text-gray-300 hover:bg-gray-800 whitespace-nowrap">Tambahkan kost</a>
-                <a href="{{ route('pemilik.pengajuan') }}" class="px-3 py-2 rounded-xl text-xs text-gray-300 hover:bg-gray-800 whitespace-nowrap">Pengajuan</a>
-                <a href="{{ route('pemilik.profil') }}" class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#2563eb] text-white whitespace-nowrap">Profil</a>
-            </nav>
-        </div>
-
-        <h2 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">Profil Pemilik Kost</h2>
-        <p class="text-gray-500 text-xs sm:text-sm mb-6 sm:mb-8">Kelola informasi data diri dan akun pemilik hunian.</p>
-
-        <div class="max-w-2xl bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 space-y-6 sm:space-y-8">
+        <div class="max-w-2xl bg-white rounded-3xl p-8 shadow-sm border border-gray-100 space-y-8">
 
             <!-- Form Edit Profil & Foto Profil (Menyatu) -->
-            <form method="POST" action="{{ route('profil.update') }}" enctype="multipart/form-data" class="space-y-5 sm:space-y-6">
+            <form method="POST" action="{{ route('profil.update') }}" enctype="multipart/form-data" class="space-y-6">
                 @csrf
                 @method('PUT')
 
@@ -70,10 +48,10 @@
                 @endif
 
                 <!-- Area Foto Profil & Header User -->
-                <div class="flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-4 sm:gap-5 pb-5 sm:pb-6 border-b border-gray-100">
-                    <div class="relative group shrink-0">
+                <div class="flex items-center gap-5 pb-6 border-b border-gray-100">
+                    <div class="relative group">
                         @if(auth()->user()->foto_profil)
-                            <img id="previewFoto" src="{{ asset('storage/' . auth()->user()->foto_profil) }}"
+                            <img id="previewFoto" src="{{ asset('storage/' . auth()->user()->foto_profil) }}" 
                                  class="w-20 h-20 rounded-full object-cover border-2 border-blue-500 shadow-sm">
                         @else
                             <div id="previewFallback" class="w-20 h-20 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-3xl">
@@ -92,10 +70,10 @@
                         <input type="file" id="foto_profil" name="foto_profil" accept="image/*" class="hidden" onchange="previewImage(event)">
                     </div>
 
-                    <div class="min-w-0">
-                        <h3 class="text-lg sm:text-xl font-bold text-gray-800 break-words">{{ auth()->user()->name }}</h3>
-                        <p class="text-xs sm:text-sm text-gray-500 break-all">{{ auth()->user()->email }}</p>
-                        <span class="inline-block mt-1.5 px-3 py-1 bg-green-50 text-green-600 font-bold text-[10px] rounded-full uppercase">
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800">{{ auth()->user()->name }}</h3>
+                        <p class="text-sm text-gray-500">{{ auth()->user()->email }}</p>
+                        <span class="inline-block mt-1 px-3 py-1 bg-green-50 text-green-600 font-bold text-[10px] rounded-full uppercase">
                             ROLE: {{ auth()->user()->role }}
                         </span>
                     </div>
@@ -105,7 +83,7 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Nama Lengkap</label>
                     <input type="text" name="name" value="{{ old('name', auth()->user()->name) }}" required
-                           class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                           class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                     @error('name') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                 </div>
 
@@ -113,11 +91,11 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Alamat Email</label>
                     <input type="email" name="email" value="{{ old('email', auth()->user()->email) }}" required
-                           class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                           class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                     @error('email') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                 </div>
 
-                <button type="submit" class="w-full sm:w-auto bg-[#2563eb] hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-xl text-xs sm:text-sm transition">
+                <button type="submit" class="bg-[#2563eb] hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition">
                     Simpan Perubahan
                 </button>
             </form>
@@ -129,7 +107,7 @@
                 @csrf
                 @method('PUT')
 
-                <h4 class="font-bold text-gray-800 text-sm sm:text-base">Ubah Kata Sandi</h4>
+                <h4 class="font-bold text-gray-800 text-base">Ubah Kata Sandi</h4>
 
                 @if(session('success_password'))
                     <div class="p-3 bg-green-100 text-green-700 text-xs rounded-xl font-medium">
@@ -140,24 +118,24 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Kata Sandi Saat Ini</label>
                     <input type="password" name="current_password" required placeholder="••••••••"
-                           class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                           class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                     @error('current_password') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Kata Sandi Baru</label>
                     <input type="password" name="password" required placeholder="••••••••"
-                           class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                           class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                     @error('password') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Konfirmasi Kata Sandi Baru</label>
                     <input type="password" name="password_confirmation" required placeholder="••••••••"
-                           class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                           class="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                 </div>
 
-                <button type="submit" class="w-full sm:w-auto bg-gray-800 hover:bg-gray-900 text-white font-semibold px-6 py-2.5 rounded-xl text-xs sm:text-sm transition">
+                <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition">
                     Perbarui Password
                 </button>
             </form>
@@ -167,7 +145,6 @@
 
     <script>
         function previewImage(event) {
-            if (!event.target.files || !event.target.files[0]) return;
             const reader = new FileReader();
             reader.onload = function() {
                 const output = document.getElementById('previewFoto');
