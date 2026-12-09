@@ -9,30 +9,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class KosController extends Controller
 {
-    private function ownerColumn(): string
-    {
-        if (Schema::hasColumn('kos', 'user_id')) {
-            return 'user_id';
-        }
-        if (Schema::hasColumn('kos', 'pemilik_id')) {
-            return 'pemilik_id';
-        }
-        return 'user_id';
-    }
-
-    private function kosMilikUserQuery()
-    {
-        $col = $this->ownerColumn();
-        if (Schema::hasColumn('kos', $col)) {
-            return Kos::where($col, Auth::id());
-        }
-        return Kos::query();
-    }
-
     public function storeLogin(Request $request)
     {
         $credentials = $request->validate([
@@ -163,21 +144,20 @@ class KosController extends Controller
 
         if ($q) {
             $query->where(function ($sub) use ($q) {
-                $sub->where('nama_kos', 'like', "%{$q}%");
-                if (Schema::hasColumn('kos', 'deskripsi')) {
-                    $sub->orWhere('deskripsi', 'like', "%{$q}%");
-                }
+                $sub->where('nama_kos', 'like', "%{$q}%")
+                    ->orWhere('deskripsi', 'like', "%{$q}%");
             });
         }
 
-        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur']) && Schema::hasColumn('kos', 'tipe_kos')) {
+        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur'])) {
             $query->where('tipe_kos', strtolower($tipe));
         }
 
         $kosList = $query->latest()->get();
         $kosts = $kosList;
+        $kos = $kosList;
 
-        return view('mahasiswa.dashboard', compact('kosList', 'kosts', 'q', 'tipe'));
+        return view('mahasiswa.dashboard', compact('kosList', 'kosts', 'kos', 'q', 'tipe'));
     }
 
     public function cariMahasiswa(Request $request)
@@ -189,28 +169,29 @@ class KosController extends Controller
 
         if ($q) {
             $query->where(function ($sub) use ($q) {
-                $sub->where('nama_kos', 'like', "%{$q}%");
-                if (Schema::hasColumn('kos', 'deskripsi')) {
-                    $sub->orWhere('deskripsi', 'like', "%{$q}%");
-                }
+                $sub->where('nama_kos', 'like', "%{$q}%")
+                    ->orWhere('deskripsi', 'like', "%{$q}%");
             });
         }
 
-        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur']) && Schema::hasColumn('kos', 'tipe_kos')) {
+        if ($tipe && in_array(strtolower($tipe), ['putra', 'putri', 'campur'])) {
             $query->where('tipe_kos', strtolower($tipe));
         }
 
         $kosList = $query->latest()->get();
         $kosts = $kosList;
+        $kos = $kosList;
 
-        return view('mahasiswa.cari', compact('kosList', 'kosts', 'q', 'tipe'));
+        return view('mahasiswa.cari', compact('kosList', 'kosts', 'kos', 'q', 'tipe'));
     }
 
     public function favoritMahasiswa()
     {
         $kosList = Kos::latest()->get();
         $kosts = $kosList;
-        return view('mahasiswa.favorit', compact('kosList', 'kosts'));
+        $kos = $kosList;
+
+        return view('mahasiswa.favorit', compact('kosList', 'kosts', 'kos'));
     }
 
     public function profilMahasiswa()
@@ -227,35 +208,40 @@ class KosController extends Controller
 
     public function dashboardPemilik()
     {
-        $kosList = $this->kosMilikUserQuery()->latest()->get();
-        $kosts = $kosList;
-        $totalKos = $kosList->count();
-        $tersediaCount = $kosList->filter(function ($item) {
-            return strtolower((string) ($item->status_kamar ?? '')) === 'tersedia';
-        })->count();
-        $penuhCount = $kosList->filter(function ($item) {
-            return strtolower((string) ($item->status_kamar ?? '')) === 'penuh';
-        })->count();
+        $user = Auth::user();
+        $kosSaya = Kos::where('user_id', Auth::id())->latest()->get();
+        $kosList = $kosSaya;
+        $kosts = $kosSaya;
+
+        $totalKos = $kosSaya->count();
+        $tersediaCount = $kosSaya->where('status_kamar', 'Tersedia')->count();
+        $penuhCount = $kosSaya->where('status_kamar', 'Penuh')->count();
+        $pendingCount = $kosSaya->where('status_verifikasi', 'Pending')->count();
 
         return view('pemilik.dashboard', compact(
+            'user',
+            'kosSaya',
             'kosList',
             'kosts',
             'totalKos',
             'tersediaCount',
-            'penuhCount'
+            'penuhCount',
+            'pendingCount'
         ));
     }
 
     public function dataKostPemilik()
     {
-        $kosList = $this->kosMilikUserQuery()->latest()->get();
-        $kosts = $kosList;
-        return view('pemilik.datakost', compact('kosList', 'kosts'));
+        $kosSaya = Kos::where('user_id', Auth::id())->latest()->get();
+        $kosList = $kosSaya;
+        $kosts = $kosSaya;
+
+        return view('pemilik.datakost', compact('kosSaya', 'kosList', 'kosts'));
     }
 
     public function detailPemilik($id)
     {
-        $kos = $this->kosMilikUserQuery()->findOrFail($id);
+        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
         return view('pemilik.detail', compact('kos'));
     }
 
@@ -281,21 +267,11 @@ class KosController extends Controller
 
         $fotoPath = null;
         if ($request->hasFile('foto')) {
-            $file = $request->file('foto');
-            $namaFile = time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
-            $tujuan = public_path('uploads/kost');
-
-            if (!File::exists($tujuan)) {
-                File::makeDirectory($tujuan, 0755, true);
-            }
-
-            $file->move($tujuan, $namaFile);
-            $fotoPath = 'uploads/kost/' . $namaFile;
+            $fotoPath = $request->file('foto')->store('kost', 'public');
         }
 
-        $ownerCol = $this->ownerColumn();
         $data = [
-            $ownerCol           => Auth::id(),
+            'user_id'           => Auth::id(),
             'nama_kos'          => $validated['nama_kos'],
             'tarif_sewa'        => $validated['tarif_sewa'],
             'tipe_kos'          => strtolower($validated['tipe_kos']),
@@ -320,13 +296,13 @@ class KosController extends Controller
 
     public function editKos($id)
     {
-        $kos = $this->kosMilikUserQuery()->findOrFail($id);
+        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
         return view('pemilik.edit', compact('kos'));
     }
 
     public function updateKos(Request $request, $id)
     {
-        $kos = $this->kosMilikUserQuery()->findOrFail($id);
+        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
 
         $validated = $request->validate([
             'nama_kos'     => 'required|string|max:255',
@@ -343,20 +319,10 @@ class KosController extends Controller
 
         $fotoPath = $kos->foto;
         if ($request->hasFile('foto')) {
-            if ($fotoPath && File::exists(public_path($fotoPath))) {
-                File::delete(public_path($fotoPath));
+            if ($fotoPath && Storage::disk('public')->exists($fotoPath)) {
+                Storage::disk('public')->delete($fotoPath);
             }
-
-            $file = $request->file('foto');
-            $namaFile = time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
-            $tujuan = public_path('uploads/kost');
-
-            if (!File::exists($tujuan)) {
-                File::makeDirectory($tujuan, 0755, true);
-            }
-
-            $file->move($tujuan, $namaFile);
-            $fotoPath = 'uploads/kost/' . $namaFile;
+            $fotoPath = $request->file('foto')->store('kost', 'public');
         }
 
         $updateData = [
@@ -383,10 +349,10 @@ class KosController extends Controller
 
     public function destroyKos($id)
     {
-        $kos = $this->kosMilikUserQuery()->findOrFail($id);
+        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
 
-        if ($kos->foto && File::exists(public_path($kos->foto))) {
-            File::delete(public_path($kos->foto));
+        if ($kos->foto && Storage::disk('public')->exists($kos->foto)) {
+            Storage::disk('public')->delete($kos->foto);
         }
 
         $kos->delete();
@@ -397,8 +363,8 @@ class KosController extends Controller
 
     public function toggleStatusKamar($id)
     {
-        $kos = $this->kosMilikUserQuery()->findOrFail($id);
-        $kos->status_kamar = strtolower((string) $kos->status_kamar) === 'tersedia' ? 'Penuh' : 'Tersedia';
+        $kos = Kos::where('user_id', Auth::id())->findOrFail($id);
+        $kos->status_kamar = $kos->status_kamar === 'Tersedia' ? 'Penuh' : 'Tersedia';
         $kos->save();
 
         return back()->with('success', 'Status kamar berhasil diperbarui.');
@@ -406,9 +372,11 @@ class KosController extends Controller
 
     public function pengajuanPemilik()
     {
-        $kosList = $this->kosMilikUserQuery()->latest()->get();
-        $kosts = $kosList;
-        return view('pemilik.pengajuan', compact('kosList', 'kosts'));
+        $kosSaya = Kos::where('user_id', Auth::id())->latest()->get();
+        $kosList = $kosSaya;
+        $kosts = $kosSaya;
+
+        return view('pemilik.pengajuan', compact('kosSaya', 'kosList', 'kosts'));
     }
 
     public function profilPemilik()
@@ -423,7 +391,20 @@ class KosController extends Controller
         $kosts = $kosList;
         $users = User::latest()->get();
 
-        return view('admin.dashboard', compact('kosList', 'kosts', 'users'));
+        $totalUsers = $users->count();
+        $totalKos = $kosList->count();
+        $pendingKos = $kosList->where('status_verifikasi', 'Pending')->count();
+        $approvedKos = $kosList->where('status_verifikasi', 'Approved')->count();
+
+        return view('admin.dashboard', compact(
+            'kosList',
+            'kosts',
+            'users',
+            'totalUsers',
+            'totalKos',
+            'pendingKos',
+            'approvedKos'
+        ));
     }
 
     public function persetujuanAdmin()
