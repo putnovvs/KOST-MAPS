@@ -137,10 +137,14 @@ class KosController extends Controller
 
     public function dashboardMahasiswa(Request $request)
     {
-        $q = $request->input('q');
+        $q = $request->input('q') ?? $request->input('search');
         $tipe = $request->input('tipe');
 
         $query = Kos::query();
+
+        if (Schema::hasColumn('kos', 'status_verifikasi')) {
+            $query->where('status_verifikasi', 'Approved');
+        }
 
         if ($q) {
             $query->where(function ($sub) use ($q) {
@@ -153,16 +157,17 @@ class KosController extends Controller
             $query->where('tipe_kos', strtolower($tipe));
         }
 
-        $kosList = $query->latest()->get();
-        $kosts = $kosList;
-        $kos = $kosList;
+        $daftarKos = $query->latest()->get();
+        $kosList = $daftarKos;
+        $kosts = $daftarKos;
+        $kos = $daftarKos;
 
-        return view('mahasiswa.dashboard', compact('kosList', 'kosts', 'kos', 'q', 'tipe'));
+        return view('mahasiswa.dashboard', compact('daftarKos', 'kosList', 'kosts', 'kos', 'q', 'tipe'));
     }
 
     public function cariMahasiswa(Request $request)
     {
-        $q = $request->input('q');
+        $q = $request->input('q') ?? $request->input('search');
         $tipe = $request->input('tipe');
 
         $query = Kos::query();
@@ -178,20 +183,22 @@ class KosController extends Controller
             $query->where('tipe_kos', strtolower($tipe));
         }
 
-        $kosList = $query->latest()->get();
-        $kosts = $kosList;
-        $kos = $kosList;
+        $daftarKos = $query->latest()->get();
+        $kosList = $daftarKos;
+        $kosts = $daftarKos;
+        $kos = $daftarKos;
 
-        return view('mahasiswa.cari', compact('kosList', 'kosts', 'kos', 'q', 'tipe'));
+        return view('mahasiswa.cari', compact('daftarKos', 'kosList', 'kosts', 'kos', 'q', 'tipe'));
     }
 
     public function favoritMahasiswa()
     {
-        $kosList = Kos::latest()->get();
-        $kosts = $kosList;
-        $kos = $kosList;
+        $daftarKos = Kos::latest()->get();
+        $kosList = $daftarKos;
+        $kosts = $daftarKos;
+        $kos = $daftarKos;
 
-        return view('mahasiswa.favorit', compact('kosList', 'kosts', 'kos'));
+        return view('mahasiswa.favorit', compact('daftarKos', 'kosList', 'kosts', 'kos'));
     }
 
     public function profilMahasiswa()
@@ -257,8 +264,8 @@ class KosController extends Controller
             'no_wa'        => 'required|string|max:25',
             'tarif_sewa'   => 'required|numeric|min:0',
             'tipe_kos'     => 'required|in:putra,putri,campur,Putra,Putri,Campur',
-            'latitude'     => 'required|numeric',
-            'longitude'    => 'required|numeric',
+            'latitude'     => 'required|numeric|between:-90,90',
+            'longitude'    => 'required|numeric|between:-180,180',
             'deskripsi'    => 'required|string',
             'aturan_kos'   => 'nullable|string',
             'status_kamar' => 'nullable|in:Tersedia,Penuh',
@@ -337,8 +344,8 @@ class KosController extends Controller
             'no_wa'        => 'required|string|max:25',
             'tarif_sewa'   => 'required|numeric|min:0',
             'tipe_kos'     => 'required|in:putra,putri,campur,Putra,Putri,Campur',
-            'latitude'     => 'required|numeric',
-            'longitude'    => 'required|numeric',
+            'latitude'     => 'required|numeric|between:-90,90',
+            'longitude'    => 'required|numeric|between:-180,180',
             'deskripsi'    => 'nullable|string',
             'aturan_kos'   => 'nullable|string',
             'status_kamar' => 'nullable|in:Tersedia,Penuh',
@@ -415,16 +422,18 @@ class KosController extends Controller
 
     public function dashboardAdmin()
     {
-        $kosList = Kos::latest()->get();
-        $kosts = $kosList;
+        $semuaKos = Kos::latest()->get();
+        $kosList = $semuaKos;
+        $kosts = $semuaKos;
         $users = User::latest()->get();
 
         $totalUsers = $users->count();
-        $totalKos = $kosList->count();
-        $pendingKos = $kosList->where('status_verifikasi', 'Pending')->count();
-        $approvedKos = $kosList->where('status_verifikasi', 'Approved')->count();
+        $totalKos = $semuaKos->count();
+        $pendingKos = $semuaKos->where('status_verifikasi', 'Pending')->count();
+        $approvedKos = $semuaKos->where('status_verifikasi', 'Approved')->count();
 
         return view('admin.dashboard', compact(
+            'semuaKos',
             'kosList',
             'kosts',
             'users',
@@ -437,9 +446,10 @@ class KosController extends Controller
 
     public function persetujuanAdmin()
     {
-        $kosList = Kos::latest()->get();
-        $kosts = $kosList;
-        return view('admin.persetujuan', compact('kosList', 'kosts'));
+        $semuaKos = Kos::latest()->get();
+        $kosList = $semuaKos;
+        $kosts = $semuaKos;
+        return view('admin.persetujuan', compact('semuaKos', 'kosList', 'kosts'));
     }
 
     public function verifikasiKos($id, $status)
@@ -459,9 +469,10 @@ class KosController extends Controller
 
     public function laporanAdmin()
     {
-        $kosList = Kos::latest()->get();
-        $kosts = $kosList;
-        return view('admin.laporan', compact('kosList', 'kosts'));
+        $semuaKos = Kos::latest()->get();
+        $kosList = $semuaKos;
+        $kosts = $semuaKos;
+        return view('admin.laporan', compact('semuaKos', 'kosList', 'kosts'));
     }
 
     public function pengaturanAdmin()
