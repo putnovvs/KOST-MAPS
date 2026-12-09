@@ -58,6 +58,16 @@
             <h2 class="text-2xl sm:text-3xl font-bold text-gray-800">Edit Data Kost</h2>
         </div>
 
+        @if ($errors->any())
+            <div class="max-w-3xl mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm">
+                <ul class="list-disc list-inside space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('pemilik.update', $kos->id) }}" enctype="multipart/form-data" class="max-w-3xl bg-white p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl shadow-sm space-y-4 border border-gray-100">
             @csrf
             @method('PUT')
@@ -67,17 +77,22 @@
                 <input type="text" name="nama_kos" value="{{ old('nama_kos', $kos->nama_kos) }}" required class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
             </div>
 
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Nomor WhatsApp Pemilik</label>
+                <input type="text" name="no_wa" value="{{ old('no_wa', $kos->no_wa ?? auth()->user()->no_hp ?? '') }}" required class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Tarif Sewa (Rp / Bulan)</label>
-                    <input type="number" name="tarif_sewa" value="{{ old('tarif_sewa', $kos->tarif_sewa) }}" required class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    <input type="number" name="tarif_sewa" min="0" value="{{ old('tarif_sewa', $kos->tarif_sewa) }}" required class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Tipe Kost</label>
                     <select name="tipe_kos" class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option value="putra" {{ $kos->tipe_kos === 'putra' ? 'selected' : '' }}>Putra</option>
-                        <option value="putri" {{ $kos->tipe_kos === 'putri' ? 'selected' : '' }}>Putri</option>
-                        <option value="campur" {{ $kos->tipe_kos === 'campur' ? 'selected' : '' }}>Campur</option>
+                        <option value="putra" {{ old('tipe_kos', $kos->tipe_kos) === 'putra' ? 'selected' : '' }}>Putra</option>
+                        <option value="putri" {{ old('tipe_kos', $kos->tipe_kos) === 'putri' ? 'selected' : '' }}>Putri</option>
+                        <option value="campur" {{ old('tipe_kos', $kos->tipe_kos) === 'campur' ? 'selected' : '' }}>Campur</option>
                     </select>
                 </div>
             </div>
@@ -99,8 +114,16 @@
             </div>
 
             <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">Aturan Kost</label>
+                <textarea name="aturan_kos" rows="2" class="w-full px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">{{ old('aturan_kos', $kos->aturan_kos) }}</textarea>
+            </div>
+
+            <div>
                 <label class="block text-xs font-semibold text-gray-600 mb-1">Foto Sampul (Biarkan kosong jika tidak ingin mengubah)</label>
-                <input type="file" name="foto_kos" class="w-full px-3.5 sm:px-4 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm">
+                @if($kos->foto)
+                    <img src="{{ asset($kos->foto) }}" alt="{{ $kos->nama_kos }}" class="w-36 h-24 object-cover rounded-xl border border-gray-200 mb-2">
+                @endif
+                <input type="file" name="foto" accept="image/*" class="w-full px-3.5 sm:px-4 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm">
             </div>
 
             <button type="submit" class="w-full sm:w-auto bg-[#2563eb] text-white font-semibold px-6 py-3 rounded-xl text-xs sm:text-sm hover:bg-blue-700 transition">
