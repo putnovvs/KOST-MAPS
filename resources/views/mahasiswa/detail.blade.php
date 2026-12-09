@@ -4,11 +4,12 @@
     if ($cleanWa && str_starts_with($cleanWa, '0')) {
         $cleanWa = '62' . substr($cleanWa, 1);
     }
-    $pesanWa = urlencode("Halo, saya tertarik dengan {$kos->nama_kos} di KOST-MAPS. Apakah kamar masih tersedia?");
+    $namaKos = $kos->nama_kos ?? 'kost ini';
+    $pesanWa = urlencode("Halo, saya tertarik dengan {$namaKos} di KOST-MAPS. Apakah kamar masih tersedia?");
 @endphp
 
-@if($kos->foto)
-    <img src="{{ asset($kos->foto) }}" alt="{{ $kos->nama_kos }}" class="w-full h-72 object-cover rounded-2xl mb-4">
+@if(!empty($kos->foto))
+    <img src="{{ asset($kos->foto) }}" alt="{{ $namaKos }}" class="w-full h-72 object-cover rounded-2xl mb-4">
 @endif
 
 @if($cleanWa)
