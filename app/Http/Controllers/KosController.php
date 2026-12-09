@@ -259,7 +259,7 @@ class KosController extends Controller
             'tipe_kos'     => 'required|in:putra,putri,campur,Putra,Putri,Campur',
             'latitude'     => 'required|numeric',
             'longitude'    => 'required|numeric',
-            'deskripsi'    => 'nullable|string',
+            'deskripsi'    => 'required|string',
             'aturan_kos'   => 'nullable|string',
             'status_kamar' => 'nullable|in:Tersedia,Penuh',
             'foto'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
@@ -267,8 +267,26 @@ class KosController extends Controller
 
         $fotoPath = null;
         if ($request->hasFile('foto')) {
-            $fotoPath = $request->file('foto')->store('kost', 'public');
+            $file = $request->file('foto');
+            $namaFile = time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
+
+            try {
+                $stored = $file->storeAs('kost', $namaFile, 'public');
+                if ($stored) {
+                    $fotoPath = $stored;
+                }
+            } catch (\Throwable $e) {
+                $tujuan = public_path('uploads/kost');
+                if (!File::exists($tujuan)) {
+                    File::makeDirectory($tujuan, 0755, true);
+                }
+                $file->move($tujuan, $namaFile);
+                $fotoPath = 'uploads/kost/' . $namaFile;
+            }
         }
+
+        $action = $request->input('action', 'submit');
+        $statusVerifikasi = 'Pending';
 
         $data = [
             'user_id'           => Auth::id(),
@@ -277,11 +295,11 @@ class KosController extends Controller
             'tipe_kos'          => strtolower($validated['tipe_kos']),
             'latitude'          => $validated['latitude'],
             'longitude'         => $validated['longitude'],
-            'deskripsi'         => $validated['deskripsi'] ?? '-',
+            'deskripsi'         => $validated['deskripsi'],
             'aturan_kos'        => $validated['aturan_kos'] ?? null,
             'foto'              => $fotoPath,
             'status_kamar'      => $validated['status_kamar'] ?? 'Tersedia',
-            'status_verifikasi' => 'Pending',
+            'status_verifikasi' => $statusVerifikasi,
         ];
 
         if (Schema::hasColumn('kos', 'no_wa')) {
@@ -290,8 +308,12 @@ class KosController extends Controller
 
         Kos::create($data);
 
+        $pesan = $action === 'draft'
+            ? 'Data kost disimpan sebagai draft (menunggu verifikasi).'
+            : 'Data kost berhasil dikirim untuk persetujuan admin.';
+
         return redirect()->route('pemilik.datakost')
-            ->with('success', 'Data kost berhasil disimpan.');
+            ->with('success', $pesan);
     }
 
     public function editKos($id)
