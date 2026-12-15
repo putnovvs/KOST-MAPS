@@ -248,12 +248,13 @@ class KosController extends Controller
         Kos::create([
             'user_id'           => auth()->id(),
             'nama_kos'          => $request->nama_kos,
+            'no_wa'             => auth()->user()->no_hp ?? null,
             'tarif_sewa'        => $request->tarif_sewa,
             'tipe_kos'          => $request->tipe_kos,
             'latitude'          => $request->latitude,
             'longitude'         => $request->longitude,
             'deskripsi'         => $request->deskripsi,
-            'foto_kos'          => $fotoPath,
+            'foto'              => $fotoPath,
             'aturan_kos'        => $request->aturan_kos ?? 'Jam tenang pukul 22.00 · tamu wajib lapor',
             'status_kamar'      => 'Tersedia',
             'status_verifikasi' => 'Pending',
@@ -293,10 +294,10 @@ class KosController extends Controller
         ];
 
         if ($request->hasFile('foto_kos')) {
-            if ($kos->foto_kos && Storage::disk('public')->exists($kos->foto_kos)) {
-                Storage::disk('public')->delete($kos->foto_kos);
+            if ($kos->foto && Storage::disk('public')->exists($kos->foto)) {
+                Storage::disk('public')->delete($kos->foto);
             }
-            $data['foto_kos'] = $request->file('foto_kos')->store('kos', 'public');
+            $data['foto'] = $request->file('foto_kos')->store('kos', 'public');
         }
 
         $kos->update($data);
@@ -308,8 +309,8 @@ class KosController extends Controller
     {
         $kos = Kos::where('user_id', auth()->id())->findOrFail($id);
 
-        if ($kos->foto_kos && Storage::disk('public')->exists($kos->foto_kos)) {
-            Storage::disk('public')->delete($kos->foto_kos);
+        if ($kos->foto && Storage::disk('public')->exists($kos->foto)) {
+            Storage::disk('public')->delete($kos->foto);
         }
 
         $kos->delete();
