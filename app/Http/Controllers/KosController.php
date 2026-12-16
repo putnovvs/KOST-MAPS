@@ -125,12 +125,12 @@ class KosController extends Controller
             'no_hp' => $request->no_hp,
         ];
 
+        // Konversi foto profil ke Base64 agar tampil di server deploy tanpa masalah symlink storage
         if ($request->hasFile('foto_profil')) {
-            if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-                Storage::disk('public')->delete($user->foto_profil);
-            }
-            $path = $request->file('foto_profil')->store('profil', 'public');
-            $data['foto_profil'] = $path;
+            $file = $request->file('foto_profil');
+            $mime = $file->getMimeType();
+            $base64 = base64_encode(file_get_contents($file->getRealPath()));
+            $data['foto_profil'] = 'data:' . $mime . ';base64,' . $base64;
         }
 
         $user->update($data);
@@ -240,9 +240,13 @@ class KosController extends Controller
             'foto_kos'   => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ]);
 
-        $fotoPath = null;
+        // Konversi foto kost ke Base64
+        $fotoBase64 = null;
         if ($request->hasFile('foto_kos')) {
-            $fotoPath = $request->file('foto_kos')->store('kos', 'public');
+            $file = $request->file('foto_kos');
+            $mime = $file->getMimeType();
+            $base64 = base64_encode(file_get_contents($file->getRealPath()));
+            $fotoBase64 = 'data:' . $mime . ';base64,' . $base64;
         }
 
         Kos::create([
@@ -254,7 +258,7 @@ class KosController extends Controller
             'latitude'          => $request->latitude,
             'longitude'         => $request->longitude,
             'deskripsi'         => $request->deskripsi,
-            'foto'              => $fotoPath,
+            'foto'              => $fotoBase64,
             'aturan_kos'        => $request->aturan_kos ?? 'Jam tenang pukul 22.00 · tamu wajib lapor',
             'status_kamar'      => 'Tersedia',
             'status_verifikasi' => 'Pending',
@@ -293,11 +297,12 @@ class KosController extends Controller
             'aturan_kos' => $request->aturan_kos ?? $kos->aturan_kos,
         ];
 
+        // Konversi foto kost baru ke Base64 jika diunggah
         if ($request->hasFile('foto_kos')) {
-            if ($kos->foto && Storage::disk('public')->exists($kos->foto)) {
-                Storage::disk('public')->delete($kos->foto);
-            }
-            $data['foto'] = $request->file('foto_kos')->store('kos', 'public');
+            $file = $request->file('foto_kos');
+            $mime = $file->getMimeType();
+            $base64 = base64_encode(file_get_contents($file->getRealPath()));
+            $data['foto'] = 'data:' . $mime . ';base64,' . $base64;
         }
 
         $kos->update($data);
@@ -309,7 +314,7 @@ class KosController extends Controller
     {
         $kos = Kos::where('user_id', auth()->id())->findOrFail($id);
 
-        if ($kos->foto && Storage::disk('public')->exists($kos->foto)) {
+        if ($kos->foto && !str_starts_with($kos->foto, 'data:image') && Storage::disk('public')->exists($kos->foto)) {
             Storage::disk('public')->delete($kos->foto);
         }
 

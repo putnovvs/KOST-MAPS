@@ -51,7 +51,7 @@
                 <div class="flex items-center gap-5 pb-6 border-b border-gray-100">
                     <div class="relative group">
                         @if(auth()->user()->foto_profil)
-                            <img id="previewFoto" src="{{ asset('storage/' . auth()->user()->foto_profil) }}" 
+                            <img id="previewFoto" src="{{ str_starts_with(auth()->user()->foto_profil, 'data:image') ? auth()->user()->foto_profil : asset('storage/' . auth()->user()->foto_profil) }}"
                                  class="w-20 h-20 rounded-full object-cover border-2 border-blue-500 shadow-sm">
                         @else
                             <div id="previewFallback" class="w-20 h-20 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-3xl">
@@ -145,6 +145,7 @@
 
     <script>
         function previewImage(event) {
+            if (!event.target.files || !event.target.files[0]) return;
             const reader = new FileReader();
             reader.onload = function() {
                 const output = document.getElementById('previewFoto');

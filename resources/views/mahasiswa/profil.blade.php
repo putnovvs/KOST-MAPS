@@ -71,7 +71,7 @@
                 <div class="flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-4 sm:gap-5 pb-5 sm:pb-6 border-b border-gray-100">
                     <div class="relative group shrink-0">
                         @if(auth()->user()->foto_profil)
-                            <img id="previewFoto" src="{{ asset('storage/' . auth()->user()->foto_profil) }}"
+                            <img id="previewFoto" src="{{ str_starts_with(auth()->user()->foto_profil, 'data:image') ? auth()->user()->foto_profil : asset('storage/' . auth()->user()->foto_profil) }}"
                                  class="w-20 h-20 rounded-full object-cover border-2 border-blue-500 shadow-sm">
                         @else
                             <div id="previewFallback" class="w-20 h-20 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-3xl">
