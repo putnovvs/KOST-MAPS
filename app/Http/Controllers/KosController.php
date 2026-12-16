@@ -111,7 +111,7 @@ class KosController extends Controller
         $request->validate([
             'name'        => 'required|string|max:255',
             'email'       => 'required|email|max:255|unique:users,email,' . $user->id,
-            'no_hp'       => 'required|numeric|digits_between:10,13|unique:users,no_hp,' . $user->id,
+            'no_hp'       => 'nullable|numeric|digits_between:10,13|unique:users,no_hp,' . $user->id,
             'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ], [
             'email.unique'  => 'Email ini sudah digunakan oleh akun lain.',
@@ -122,8 +122,11 @@ class KosController extends Controller
         $data = [
             'name'  => $request->name,
             'email' => $request->email,
-            'no_hp' => $request->no_hp,
         ];
+
+        if ($request->filled('no_hp')) {
+            $data['no_hp'] = $request->no_hp;
+        }
 
         // Konversi foto profil ke Base64 agar tampil di server deploy tanpa masalah symlink storage
         if ($request->hasFile('foto_profil')) {
