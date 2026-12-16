@@ -31,11 +31,14 @@
         <h4 class="text-xl font-bold text-gray-900 mb-6">Daftar kost saya</h4>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             @forelse($kosSaya as $item)
+                @php
+                    $fotoItem = $item->foto ?? $item->foto_kos;
+                @endphp
                 <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between">
                     <div>
                         <div class="bg-blue-50/60 h-44 rounded-xl flex items-center justify-center text-blue-300 font-medium mb-4 overflow-hidden">
-                            @if($item->foto)
-                                <img src="{{ asset('storage/'.$item->foto) }}" class="w-full h-full object-cover">
+                            @if($fotoItem)
+                                <img src="{{ (str_starts_with($fotoItem, 'data:image') || str_starts_with($fotoItem, 'http')) ? $fotoItem : asset('storage/' . $fotoItem) }}" alt="{{ $item->nama_kos }}" class="w-full h-full object-cover">
                             @else
                                 Foto kost
                             @endif

@@ -85,12 +85,15 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 @forelse($daftarKos as $kos)
+                    @php
+                        $fotoKos = $kos->foto ?? $kos->foto_kos;
+                    @endphp
                     <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm flex flex-col justify-between hover:shadow-md transition">
                         <div>
                             <!-- Placeholder / Foto Kost Box Soft Blue -->
                             <div class="w-full h-40 bg-[#eff6ff] rounded-xl mb-4 overflow-hidden flex items-center justify-center text-blue-300 font-medium text-xs">
-                                @if($kos->foto_kos)
-                                    <img src="{{ asset('storage/' . $kos->foto_kos) }}" alt="{{ $kos->nama_kos }}" class="w-full h-full object-cover">
+                                @if($fotoKos)
+                                    <img src="{{ (str_starts_with($fotoKos, 'data:image') || str_starts_with($fotoKos, 'http')) ? $fotoKos : asset('storage/' . $fotoKos) }}" alt="{{ $kos->nama_kos }}" class="w-full h-full object-cover">
                                 @else
                                     <span>Foto kost</span>
                                 @endif
